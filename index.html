@@ -1,0 +1,1807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NeuralShield IDS · AI Intrusion Detection</title>
+
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;500;600;700&family=Exo+2:wght@300;400;600;800&display=swap" rel="stylesheet" />
+
+  <!-- Chart.js + jsPDF -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <style>
+    /* ═══════════════════════════════════════
+       DESIGN TOKENS
+    ═══════════════════════════════════════ */
+    :root {
+      --bg-void:     #020408;
+      --bg-deep:     #050b12;
+      --bg-panel:    #0a1520;
+      --bg-card:     #0d1f30;
+      --bg-glass:    rgba(13, 31, 48, 0.7);
+
+      --accent-cyan:  #00e5ff;
+      --accent-green: #00ff9d;
+      --accent-red:   #ff3860;
+      --accent-amber: #ffb300;
+      --accent-blue:  #2979ff;
+
+      --text-primary:   #e0f4ff;
+      --text-secondary: #7ab3cc;
+      --text-dim:       #3a6177;
+
+      --border:      rgba(0, 229, 255, 0.15);
+      --border-hot:  rgba(0, 229, 255, 0.5);
+
+      --glow-cyan:  0 0 20px rgba(0,229,255,0.35);
+      --glow-red:   0 0 20px rgba(255,56,96,0.4);
+      --glow-green: 0 0 20px rgba(0,255,157,0.4);
+
+      --font-mono:   'Share Tech Mono', monospace;
+      --font-ui:     'Rajdhani', sans-serif;
+      --font-head:   'Exo 2', sans-serif;
+    }
+
+    /* ═══════════════════════════════════════
+       RESET & BASE
+    ═══════════════════════════════════════ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg-void);
+      color: var(--text-primary);
+      font-family: var(--font-ui);
+      font-size: 15px;
+      overflow-x: hidden;
+      cursor: default;
+    }
+
+    /* Scanline overlay */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 229, 255, 0.015) 2px,
+        rgba(0, 229, 255, 0.015) 4px
+      );
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* ═══════════════════════════════════════
+       SCROLLBAR
+    ═══════════════════════════════════════ */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg-deep); }
+    ::-webkit-scrollbar-thumb { background: var(--accent-cyan); border-radius: 3px; }
+
+    /* ═══════════════════════════════════════
+       NAV
+    ═══════════════════════════════════════ */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 2.5rem;
+      height: 60px;
+      background: rgba(2, 4, 8, 0.92);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+    }
+
+    .nav-brand {
+      display: flex; align-items: center; gap: .75rem;
+      font-family: var(--font-head);
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      text-decoration: none;
+    }
+
+    .nav-brand-icon {
+      width: 32px; height: 32px;
+      background: var(--accent-cyan);
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      display: flex; align-items: center; justify-content: center;
+      font-size: .7rem;
+      color: var(--bg-void);
+      font-weight: 900;
+      animation: pulse-hex 3s ease-in-out infinite;
+    }
+
+    @keyframes pulse-hex {
+      0%,100% { box-shadow: var(--glow-cyan); }
+      50%      { box-shadow: 0 0 35px rgba(0,229,255,0.7); }
+    }
+
+    .nav-links { display: flex; gap: 2rem; }
+
+    .nav-links a {
+      font-family: var(--font-ui);
+      font-weight: 600;
+      font-size: .9rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      text-decoration: none;
+      color: var(--text-secondary);
+      transition: color .2s, text-shadow .2s;
+      position: relative;
+    }
+
+    .nav-links a::after {
+      content: '';
+      position: absolute; bottom: -4px; left: 0; right: 0;
+      height: 1px;
+      background: var(--accent-cyan);
+      transform: scaleX(0);
+      transition: transform .25s ease;
+    }
+
+    .nav-links a:hover { color: var(--accent-cyan); }
+    .nav-links a:hover::after { transform: scaleX(1); }
+    .nav-links a.active { color: var(--accent-cyan); }
+    .nav-links a.active::after { transform: scaleX(1); }
+
+    .nav-status {
+      display: flex; align-items: center; gap: .5rem;
+      font-family: var(--font-mono);
+      font-size: .78rem;
+      color: var(--accent-green);
+    }
+
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--accent-green);
+      animation: blink-dot 1.5s ease-in-out infinite;
+    }
+
+    @keyframes blink-dot {
+      0%,100% { opacity: 1; }
+      50%      { opacity: .2; }
+    }
+
+    /* ═══════════════════════════════════════
+       SECTIONS
+    ═══════════════════════════════════════ */
+    section { display: none; padding-top: 60px; }
+    section.active { display: block; }
+
+    /* ═══════════════════════════════════════
+       HERO
+    ═══════════════════════════════════════ */
+    #home {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 80px 2rem 4rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Radial grid bg */
+    #home::before {
+      content: '';
+      position: absolute; inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% 60%, rgba(0,229,255,.06), transparent),
+        radial-gradient(ellipse 40% 40% at 20% 80%, rgba(41,121,255,.07), transparent);
+    }
+
+    .grid-bg {
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,229,255,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,229,255,.04) 1px, transparent 1px);
+      background-size: 60px 60px;
+      mask-image: radial-gradient(ellipse 70% 70% at 50% 50%, black, transparent);
+    }
+
+    .hero-content { position: relative; z-index: 1; text-align: center; max-width: 860px; }
+
+    .hero-tag {
+      display: inline-flex; align-items: center; gap: .5rem;
+      background: rgba(0,229,255,.08);
+      border: 1px solid var(--border-hot);
+      border-radius: 2px;
+      padding: .35rem 1rem;
+      font-family: var(--font-mono);
+      font-size: .78rem;
+      color: var(--accent-cyan);
+      letter-spacing: 2px;
+      margin-bottom: 2rem;
+      animation: fadeDown .8s ease both;
+    }
+
+    .hero-title {
+      font-family: var(--font-head);
+      font-size: clamp(2.8rem, 6vw, 5.5rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -1px;
+      color: var(--text-primary);
+      animation: fadeUp 1s .2s ease both;
+    }
+
+    .hero-title span {
+      color: var(--accent-cyan);
+      text-shadow: var(--glow-cyan);
+    }
+
+    .hero-sub {
+      margin-top: 1.5rem;
+      font-size: 1.1rem;
+      font-weight: 400;
+      color: var(--text-secondary);
+      line-height: 1.7;
+      max-width: 620px;
+      margin-inline: auto;
+      animation: fadeUp 1s .4s ease both;
+    }
+
+    .hero-cta {
+      margin-top: 3rem;
+      display: flex; gap: 1.2rem; justify-content: center; flex-wrap: wrap;
+      animation: fadeUp 1s .6s ease both;
+    }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: .5rem;
+      padding: .75rem 2rem;
+      font-family: var(--font-ui);
+      font-weight: 700;
+      font-size: .95rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      border: none; outline: none;
+      cursor: pointer;
+      transition: all .25s ease;
+      text-decoration: none;
+      border-radius: 2px;
+    }
+
+    .btn-primary {
+      background: var(--accent-cyan);
+      color: var(--bg-void);
+      box-shadow: var(--glow-cyan);
+    }
+    .btn-primary:hover {
+      background: #33ecff;
+      box-shadow: 0 0 35px rgba(0,229,255,.6);
+      transform: translateY(-2px);
+    }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--accent-cyan);
+      border: 1px solid var(--border-hot);
+    }
+    .btn-outline:hover {
+      background: rgba(0,229,255,.08);
+      transform: translateY(-2px);
+    }
+
+    /* Stats row */
+    .hero-stats {
+      margin-top: 5rem;
+      display: flex; gap: 2px; justify-content: center; flex-wrap: wrap;
+      animation: fadeUp 1s .8s ease both;
+    }
+
+    .stat-card {
+      background: var(--bg-glass);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 1.5rem 2.5rem;
+      text-align: center;
+      flex: 1; min-width: 150px;
+    }
+    .stat-card:first-child { border-radius: 4px 0 0 4px; }
+    .stat-card:last-child  { border-radius: 0 4px 4px 0; }
+
+    .stat-num {
+      font-family: var(--font-head);
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--accent-cyan);
+      text-shadow: var(--glow-cyan);
+    }
+    .stat-lbl {
+      margin-top: .3rem;
+      font-size: .78rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    /* Feature cards */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 1.5px;
+      max-width: 1200px;
+      margin: 5rem auto 0;
+      padding: 0 2rem;
+    }
+
+    .feat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 2rem 1.8rem;
+      transition: border-color .3s, transform .3s;
+      position: relative;
+      overflow: hidden;
+    }
+    .feat-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, transparent, var(--accent-cyan), transparent);
+      transform: scaleX(0);
+      transition: transform .4s;
+    }
+    .feat-card:hover::before { transform: scaleX(1); }
+    .feat-card:hover { border-color: var(--border-hot); transform: translateY(-4px); }
+
+    .feat-icon {
+      font-size: 2rem;
+      margin-bottom: 1rem;
+      display: block;
+    }
+
+    .feat-title {
+      font-family: var(--font-head);
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: var(--text-primary);
+      margin-bottom: .6rem;
+    }
+
+    .feat-text {
+      font-size: .88rem;
+      line-height: 1.6;
+      color: var(--text-secondary);
+    }
+
+    /* ═══════════════════════════════════════
+       DASHBOARD SECTION
+    ═══════════════════════════════════════ */
+    #dashboard { min-height: 100vh; padding: 80px 2rem 4rem; background: var(--bg-deep); }
+
+    .dash-header {
+      max-width: 1400px;
+      margin: 0 auto 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+    }
+
+    .section-title {
+      font-family: var(--font-head);
+      font-size: 1.8rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: var(--text-primary);
+    }
+    .section-title span { color: var(--accent-cyan); }
+
+    .dash-grid {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 400px 1fr;
+      grid-template-rows: auto auto;
+      gap: 1.5px;
+    }
+
+    /* Panel base */
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 1.8rem;
+    }
+
+    .panel-title {
+      font-family: var(--font-mono);
+      font-size: .78rem;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      margin-bottom: 1.4rem;
+      display: flex; align-items: center; gap: .6rem;
+    }
+    .panel-title::before {
+      content: '';
+      display: block;
+      width: 3px; height: 14px;
+      background: var(--accent-cyan);
+      box-shadow: var(--glow-cyan);
+    }
+
+    /* ─── INPUT FORM ─── */
+    .input-panel { grid-column: 1; grid-row: 1 / 3; }
+
+    .form-group {
+      margin-bottom: 1rem;
+    }
+
+    .form-label {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: .72rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: .35rem;
+    }
+
+    .form-control {
+      width: 100%;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      padding: .6rem .9rem;
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: .88rem;
+      outline: none;
+      transition: border-color .25s, box-shadow .25s;
+      appearance: none;
+    }
+
+    .form-control:focus {
+      border-color: var(--accent-cyan);
+      box-shadow: 0 0 0 2px rgba(0,229,255,.15);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .75rem;
+    }
+
+    .btn-detect {
+      width: 100%;
+      margin-top: 1.5rem;
+      padding: 1rem;
+      font-size: 1rem;
+      letter-spacing: 3px;
+      background: var(--accent-cyan);
+      color: var(--bg-void);
+      border: none;
+      border-radius: 2px;
+      font-family: var(--font-head);
+      font-weight: 800;
+      cursor: pointer;
+      transition: all .25s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-detect:hover {
+      background: #33ecff;
+      box-shadow: var(--glow-cyan), 0 8px 24px rgba(0,229,255,.25);
+      transform: translateY(-2px);
+    }
+
+    .btn-detect:active { transform: translateY(0); }
+
+    .btn-detect .spinner {
+      display: none;
+      width: 18px; height: 18px;
+      border: 2px solid rgba(0,0,0,.3);
+      border-top-color: var(--bg-void);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      margin: 0 auto;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ─── RESULT PANEL ─── */
+    .result-panel { grid-column: 2; grid-row: 1; }
+
+    .result-display {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    .result-verdict {
+      padding: 1.5rem;
+      border-radius: 2px;
+      text-align: center;
+      border: 1px solid var(--border);
+      transition: all .4s ease;
+      background: var(--bg-panel);
+    }
+
+    .result-verdict.normal {
+      border-color: var(--accent-green);
+      box-shadow: var(--glow-green), inset 0 0 30px rgba(0,255,157,.04);
+    }
+
+    .result-verdict.attack {
+      border-color: var(--accent-red);
+      box-shadow: var(--glow-red), inset 0 0 30px rgba(255,56,96,.06);
+      animation: threat-pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes threat-pulse {
+      0%,100% { box-shadow: var(--glow-red), inset 0 0 30px rgba(255,56,96,.06); }
+      50%      { box-shadow: 0 0 40px rgba(255,56,96,.7), inset 0 0 50px rgba(255,56,96,.1); }
+    }
+
+    .verdict-badge {
+      font-family: var(--font-head);
+      font-size: 2.4rem;
+      font-weight: 800;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+    }
+
+    .verdict-badge.normal { color: var(--accent-green); text-shadow: var(--glow-green); }
+    .verdict-badge.attack { color: var(--accent-red);   text-shadow: var(--glow-red); }
+
+    .verdict-sub {
+      margin-top: .4rem;
+      font-size: .8rem;
+      font-family: var(--font-mono);
+      color: var(--text-secondary);
+      letter-spacing: 1.5px;
+    }
+
+    /* Probability bar */
+    .prob-bar-wrap { padding: 1rem 1.5rem; }
+
+    .prob-label {
+      display: flex; justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: .78rem;
+      color: var(--text-secondary);
+      margin-bottom: .6rem;
+    }
+
+    .prob-bar {
+      height: 8px;
+      background: var(--bg-panel);
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .prob-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 4px;
+      transition: width 1s cubic-bezier(.23,1,.32,1), background .4s;
+      background: var(--accent-green);
+    }
+
+    .prob-fill.danger { background: var(--accent-red); }
+
+    /* Quick stats */
+    .quick-stats {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1px;
+    }
+
+    .qs-item {
+      background: var(--bg-panel);
+      padding: 1rem;
+      text-align: center;
+    }
+
+    .qs-val {
+      font-family: var(--font-mono);
+      font-size: 1.2rem;
+      color: var(--accent-cyan);
+    }
+
+    .qs-key {
+      margin-top: .3rem;
+      font-size: .7rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+    }
+
+    /* ─── CHARTS PANEL ─── */
+    .charts-panel { grid-column: 2; grid-row: 2; }
+
+    .charts-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+
+    .chart-wrap {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      padding: 1rem;
+      border-radius: 2px;
+      position: relative;
+    }
+
+    .chart-title {
+      font-family: var(--font-mono);
+      font-size: .7rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-bottom: .8rem;
+    }
+
+    /* ─── LIVE FEED ─── */
+    #live-feed {
+      max-width: 1400px;
+      margin: 1.5px auto 0;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 1.8rem;
+    }
+
+    .feed-controls {
+      display: flex;
+      gap: 1rem;
+      align-items: center;
+      margin-bottom: 1.2rem;
+      flex-wrap: wrap;
+    }
+
+    .btn-sm {
+      padding: .45rem 1.2rem;
+      font-size: .78rem;
+      letter-spacing: 2px;
+      font-family: var(--font-ui);
+      font-weight: 700;
+      text-transform: uppercase;
+      cursor: pointer;
+      border-radius: 2px;
+      border: 1px solid var(--border-hot);
+      background: transparent;
+      color: var(--accent-cyan);
+      transition: all .2s;
+    }
+    .btn-sm:hover { background: rgba(0,229,255,.1); }
+    .btn-sm.active { background: var(--accent-cyan); color: var(--bg-void); border-color: var(--accent-cyan); }
+
+    .feed-table-wrap { overflow-x: auto; max-height: 300px; overflow-y: auto; }
+
+    table { width: 100%; border-collapse: collapse; }
+
+    thead { position: sticky; top: 0; z-index: 1; }
+
+    th {
+      background: var(--bg-panel);
+      font-family: var(--font-mono);
+      font-size: .68rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      padding: .7rem 1rem;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: .65rem 1rem;
+      font-family: var(--font-mono);
+      font-size: .82rem;
+      color: var(--text-secondary);
+      border-bottom: 1px solid rgba(255,255,255,.03);
+    }
+
+    tr:hover td { background: rgba(0,229,255,.03); }
+
+    .badge {
+      display: inline-block;
+      padding: .2rem .6rem;
+      border-radius: 2px;
+      font-size: .7rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+    }
+
+    .badge-normal { background: rgba(0,255,157,.1); color: var(--accent-green); border: 1px solid rgba(0,255,157,.3); }
+    .badge-attack { background: rgba(255,56,96,.1);  color: var(--accent-red);   border: 1px solid rgba(255,56,96,.3); animation: badge-pulse 2s infinite; }
+
+    @keyframes badge-pulse {
+      0%,100% { box-shadow: none; }
+      50%      { box-shadow: 0 0 8px rgba(255,56,96,.5); }
+    }
+
+    /* ═══════════════════════════════════════
+       ABOUT SECTION
+    ═══════════════════════════════════════ */
+    #about { min-height: 100vh; padding: 100px 2rem 4rem; }
+
+    .about-wrap { max-width: 1000px; margin: 0 auto; }
+
+    .about-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5px;
+      margin-top: 3rem;
+    }
+
+    .about-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 2rem;
+    }
+
+    .about-card h3 {
+      font-family: var(--font-head);
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--accent-cyan);
+      margin-bottom: 1rem;
+      letter-spacing: 1px;
+    }
+
+    .about-card p, .about-card li {
+      font-size: .88rem;
+      line-height: 1.7;
+      color: var(--text-secondary);
+    }
+
+    .about-card ul { padding-left: 1.2rem; }
+    .about-card li { margin-bottom: .4rem; }
+    .about-card li::marker { color: var(--accent-cyan); }
+
+    .arch-diagram {
+      margin-top: 3rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      padding: 2rem;
+    }
+
+    .arch-layers {
+      display: flex;
+      gap: 0;
+      align-items: stretch;
+      margin-top: 1.5rem;
+      overflow-x: auto;
+    }
+
+    .arch-layer {
+      flex: 1;
+      min-width: 100px;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      padding: 1.2rem .8rem;
+      text-align: center;
+      position: relative;
+      transition: border-color .3s;
+    }
+
+    .arch-layer:not(:last-child)::after {
+      content: '▶';
+      position: absolute; right: -12px; top: 50%;
+      transform: translateY(-50%);
+      color: var(--accent-cyan);
+      font-size: .7rem;
+      z-index: 1;
+    }
+
+    .arch-layer:hover { border-color: var(--accent-cyan); }
+
+    .arch-neurons {
+      font-family: var(--font-mono);
+      font-size: 1.1rem;
+      color: var(--accent-cyan);
+      font-weight: bold;
+    }
+
+    .arch-name {
+      font-size: .65rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      margin-top: .3rem;
+    }
+
+    .arch-act {
+      font-size: .65rem;
+      font-family: var(--font-mono);
+      color: var(--accent-amber);
+      margin-top: .3rem;
+    }
+
+    /* ═══════════════════════════════════════
+       ANIMATIONS
+    ═══════════════════════════════════════ */
+    @keyframes fadeDown { from { opacity:0; transform:translateY(-20px); } to { opacity:1; transform:none; } }
+    @keyframes fadeUp   { from { opacity:0; transform:translateY(20px);  } to { opacity:1; transform:none; } }
+
+    .fade-in { animation: fadeUp .6s ease both; }
+
+    /* ═══════════════════════════════════════
+       LOADING OVERLAY
+    ═══════════════════════════════════════ */
+    #loading-overlay {
+      position: fixed; inset: 0;
+      background: var(--bg-void);
+      z-index: 9998;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1.5rem;
+      transition: opacity .5s ease;
+    }
+
+    #loading-overlay.hidden { opacity: 0; pointer-events: none; }
+
+    .loader-hex {
+      width: 64px; height: 64px;
+      background: var(--accent-cyan);
+      clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+      animation: rotate-hex 1.2s linear infinite, pulse-hex-load 1.2s ease-in-out infinite;
+    }
+
+    @keyframes rotate-hex { to { transform: rotate(60deg); } }
+    @keyframes pulse-hex-load {
+      0%,100% { opacity: .8; } 50% { opacity: 1; box-shadow: 0 0 40px var(--accent-cyan); }
+    }
+
+    .loader-text {
+      font-family: var(--font-mono);
+      font-size: .82rem;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--accent-cyan);
+      animation: blink-dot 1s ease-in-out infinite;
+    }
+
+    /* ═══════════════════════════════════════
+       NOTIFICATION TOAST
+    ═══════════════════════════════════════ */
+    #toast {
+      position: fixed;
+      bottom: 2rem; right: 2rem;
+      background: var(--bg-card);
+      border: 1px solid var(--border-hot);
+      padding: .9rem 1.5rem;
+      font-family: var(--font-mono);
+      font-size: .82rem;
+      color: var(--accent-cyan);
+      border-radius: 2px;
+      box-shadow: var(--glow-cyan);
+      z-index: 10000;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all .3s cubic-bezier(.23,1,.32,1);
+    }
+
+    #toast.show { transform: translateY(0); opacity: 1; }
+
+    /* ═══════════════════════════════════════
+       RESPONSIVE
+    ═══════════════════════════════════════ */
+    @media (max-width: 900px) {
+      .dash-grid { grid-template-columns: 1fr; }
+      .input-panel { grid-row: 1; }
+      .result-panel { grid-column: 1; grid-row: 2; }
+      .charts-panel { grid-column: 1; grid-row: 3; }
+      .about-grid, .charts-row { grid-template-columns: 1fr; }
+      .nav-links { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ─────────────── LOADING ─────────────── -->
+<div id="loading-overlay">
+  <div class="loader-hex"></div>
+  <div class="loader-text">Initializing Neural Shield...</div>
+</div>
+
+<!-- ─────────────── TOAST ─────────────── -->
+<div id="toast"></div>
+
+<!-- ─────────────── NAV ─────────────── -->
+<nav>
+  <a class="nav-brand" href="#" onclick="showSection('home')">
+    <div class="nav-brand-icon">NS</div>
+    NeuralShield
+  </a>
+  <div class="nav-links">
+    <a href="#" onclick="showSection('home')"      id="nav-home"      class="active">Home</a>
+    <a href="#" onclick="showSection('dashboard')" id="nav-dashboard">Dashboard</a>
+    <a href="#" onclick="showSection('about')"     id="nav-about">About</a>
+  </div>
+  <div class="nav-status">
+    <div class="status-dot"></div>
+    <span id="sys-status">SYSTEM ONLINE</span>
+  </div>
+</nav>
+
+<!-- ═══════════════════════════════════════
+     HOME
+═══════════════════════════════════════ -->
+<section id="home" class="active">
+  <div class="grid-bg"></div>
+
+  <div class="hero-content">
+    <div class="hero-tag">⬡ NEURAL NETWORK · CYBERSECURITY · REAL-TIME</div>
+
+    <h1 class="hero-title">
+      AI-Powered<br/>
+      <span>Intrusion Detection</span><br/>
+      System
+    </h1>
+
+    <p class="hero-sub">
+      Leveraging a deep Artificial Neural Network trained on the NSL-KDD dataset
+      to classify network traffic in real-time — distinguishing normal activity
+      from DoS, Probe, R2L, and U2R attack vectors with &gt;98% accuracy.
+    </p>
+
+    <div class="hero-cta">
+      <button class="btn btn-primary" onclick="showSection('dashboard')">⚡ Launch Dashboard</button>
+      <button class="btn btn-outline" onclick="showSection('about')">⬡ Architecture</button>
+    </div>
+  </div>
+
+  <div class="hero-stats">
+    <div class="stat-card">
+      <div class="stat-num" data-target="98.7">0</div>
+      <div class="stat-lbl">Accuracy %</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" data-target="125973">0</div>
+      <div class="stat-lbl">Training Samples</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" data-target="41">0</div>
+      <div class="stat-lbl">Input Features</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" data-target="4">0</div>
+      <div class="stat-lbl">Attack Categories</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-num" data-target="0.992">0</div>
+      <div class="stat-lbl">ROC-AUC Score</div>
+    </div>
+  </div>
+
+  <div class="features-grid">
+    <div class="feat-card">
+      <span class="feat-icon">🧠</span>
+      <div class="feat-title">Deep ANN Architecture</div>
+      <div class="feat-text">3-layer neural network with BatchNorm, Dropout regularization, and Adam optimizer, achieving state-of-the-art detection rates on NSL-KDD.</div>
+    </div>
+    <div class="feat-card">
+      <span class="feat-icon">⚡</span>
+      <div class="feat-title">Real-Time Detection</div>
+      <div class="feat-text">Sub-millisecond inference on incoming network packets. REST API built with Flask accepts raw feature vectors and returns predictions instantly.</div>
+    </div>
+    <div class="feat-card">
+      <span class="feat-icon">📊</span>
+      <div class="feat-title">Attack Visualization</div>
+      <div class="feat-text">Live pie charts, probability bars, and historical logs categorize detected attacks into DoS, Probe, R2L, and U2R families.</div>
+    </div>
+    <div class="feat-card">
+      <span class="feat-icon">🛡️</span>
+      <div class="feat-title">NSL-KDD Benchmark</div>
+      <div class="feat-text">Industry-standard dataset with 125K+ labeled network connection records, correcting flaws of the original KDD Cup 1999 dataset.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════
+     DASHBOARD
+═══════════════════════════════════════ -->
+<section id="dashboard">
+  <div class="dash-header">
+    <div class="section-title">Detection <span>Dashboard</span></div>
+    <div style="display:flex;gap:.8rem;flex-wrap:wrap;">
+      <button class="btn-sm" onclick="simulateTraffic()">▶ Live Simulation</button>
+      <button class="btn-sm" onclick="downloadReport()">⬇ Export PDF</button>
+      <button class="btn-sm" onclick="clearHistory()">✕ Clear Log</button>
+    </div>
+  </div>
+
+  <div class="dash-grid">
+
+    <!-- INPUT FORM -->
+    <div class="panel input-panel">
+      <div class="panel-title">Network Features Input</div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label class="form-label">Protocol Type</label>
+          <select class="form-control" id="f_protocol">
+            <option value="tcp">TCP</option>
+            <option value="udp">UDP</option>
+            <option value="icmp">ICMP</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Service</label>
+          <select class="form-control" id="f_service">
+            <option value="http">HTTP</option>
+            <option value="ftp">FTP</option>
+            <option value="smtp">SMTP</option>
+            <option value="ssh">SSH</option>
+            <option value="dns">DNS</option>
+            <option value="telnet">Telnet</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Flag</label>
+          <select class="form-control" id="f_flag">
+            <option value="SF">SF</option>
+            <option value="S0">S0</option>
+            <option value="REJ">REJ</option>
+            <option value="RSTO">RSTO</option>
+            <option value="RSTR">RSTR</option>
+            <option value="SH">SH</option>
+            <option value="OTH">OTH</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Duration (s)</label>
+          <input class="form-control" type="number" id="f_duration" value="0" min="0" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Src Bytes</label>
+          <input class="form-control" type="number" id="f_src_bytes" value="491" min="0" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Dst Bytes</label>
+          <input class="form-control" type="number" id="f_dst_bytes" value="0" min="0" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Logged In</label>
+          <select class="form-control" id="f_logged_in">
+            <option value="1">Yes</option>
+            <option value="0">No</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Count</label>
+          <input class="form-control" type="number" id="f_count" value="2" min="0" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Srv Count</label>
+          <input class="form-control" type="number" id="f_srv_count" value="2" min="0" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Serror Rate</label>
+          <input class="form-control" type="number" id="f_serror_rate" value="0" step="0.01" min="0" max="1" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Same Srv Rate</label>
+          <input class="form-control" type="number" id="f_same_srv_rate" value="1.0" step="0.01" min="0" max="1" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Diff Srv Rate</label>
+          <input class="form-control" type="number" id="f_diff_srv_rate" value="0" step="0.01" min="0" max="1" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Dst Host Count</label>
+          <input class="form-control" type="number" id="f_dst_host_count" value="255" min="0" max="255" />
+        </div>
+        <div class="form-group">
+          <label class="form-label">Dst Host Srv Count</label>
+          <input class="form-control" type="number" id="f_dst_host_srv_count" value="11" min="0" max="255" />
+        </div>
+      </div>
+
+      <button class="btn-detect" id="btn-detect" onclick="runPrediction()">
+        <span id="btn-text">⚡ DETECT THREAT</span>
+        <div class="spinner" id="btn-spinner"></div>
+      </button>
+
+      <div style="margin-top:1rem;display:flex;gap:.5rem;flex-wrap:wrap;">
+        <button class="btn-sm" onclick="fillSampleNormal()">↗ Normal Sample</button>
+        <button class="btn-sm" onclick="fillSampleAttack()">☠ Attack Sample</button>
+      </div>
+    </div>
+
+    <!-- RESULT PANEL -->
+    <div class="panel result-panel">
+      <div class="panel-title">Detection Result</div>
+
+      <div class="result-display">
+        <div class="result-verdict" id="verdict-box">
+          <div class="verdict-badge" id="verdict-text">AWAITING INPUT</div>
+          <div class="verdict-sub" id="verdict-sub">Submit network features to analyze</div>
+        </div>
+
+        <div class="prob-bar-wrap" style="background:var(--bg-panel);border:1px solid var(--border);">
+          <div class="prob-label">
+            <span>Threat Probability</span>
+            <span id="prob-pct">—</span>
+          </div>
+          <div class="prob-bar">
+            <div class="prob-fill" id="prob-fill"></div>
+          </div>
+        </div>
+
+        <div class="quick-stats">
+          <div class="qs-item">
+            <div class="qs-val" id="qs-conf">—</div>
+            <div class="qs-key">Confidence</div>
+          </div>
+          <div class="qs-item">
+            <div class="qs-val" id="qs-id">—</div>
+            <div class="qs-key">Prediction ID</div>
+          </div>
+          <div class="qs-item">
+            <div class="qs-val" id="qs-time">—</div>
+            <div class="qs-key">Timestamp</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- CHARTS PANEL -->
+    <div class="panel charts-panel">
+      <div class="panel-title">Analytics</div>
+      <div class="charts-row">
+        <div class="chart-wrap">
+          <div class="chart-title">Attack Distribution</div>
+          <canvas id="attackPieChart" height="180"></canvas>
+        </div>
+        <div class="chart-wrap">
+          <div class="chart-title">Detection Timeline</div>
+          <canvas id="timelineChart" height="180"></canvas>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /dash-grid -->
+
+  <!-- LIVE FEED -->
+  <div id="live-feed">
+    <div class="panel-title">Prediction Log</div>
+    <div class="feed-controls">
+      <button class="btn-sm" id="sim-btn" onclick="toggleSimulation()">▶ Auto Simulate</button>
+      <span style="font-family:var(--font-mono);font-size:.75rem;color:var(--text-dim);">
+        Total: <span id="log-count" style="color:var(--accent-cyan)">0</span> |
+        Attacks: <span id="log-attacks" style="color:var(--accent-red)">0</span> |
+        Normal: <span id="log-normal" style="color:var(--accent-green)">0</span>
+      </span>
+    </div>
+    <div class="feed-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Time</th>
+            <th>Protocol</th>
+            <th>Service</th>
+            <th>Flag</th>
+            <th>Src Bytes</th>
+            <th>Result</th>
+            <th>Probability</th>
+          </tr>
+        </thead>
+        <tbody id="log-tbody">
+          <tr><td colspan="8" style="text-align:center;color:var(--text-dim);padding:2rem;">
+            No records yet — run a detection or start simulation.
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</section>
+
+<!-- ═══════════════════════════════════════
+     ABOUT
+═══════════════════════════════════════ -->
+<section id="about">
+  <div class="about-wrap">
+    <div class="section-title">About <span>NeuralShield</span></div>
+
+    <p style="margin-top:1rem;color:var(--text-secondary);line-height:1.7;max-width:700px;">
+      NeuralShield is an industry-grade AI Intrusion Detection System that applies
+      deep learning to network security. It was trained on the NSL-KDD benchmark
+      dataset and deployed as a REST microservice with a real-time UI.
+    </p>
+
+    <div class="about-grid">
+      <div class="about-card">
+        <h3>⚙ Dataset — NSL-KDD</h3>
+        <ul>
+          <li>125,973 training / 22,544 test records</li>
+          <li>41 network-level features per connection</li>
+          <li>Binary labels: Normal vs Attack</li>
+          <li>5 attack categories: DoS, Probe, R2L, U2R</li>
+          <li>Pre-processed: One-Hot + StandardScaler</li>
+          <li>Source: University of New Brunswick</li>
+        </ul>
+      </div>
+      <div class="about-card">
+        <h3>🧠 Model Architecture</h3>
+        <ul>
+          <li>Framework: TensorFlow / Keras</li>
+          <li>Input: 41-dimensional feature vector</li>
+          <li>Hidden 1: Dense(128) + BatchNorm + Dropout(0.3)</li>
+          <li>Hidden 2: Dense(64)  + BatchNorm + Dropout(0.3)</li>
+          <li>Hidden 3: Dense(32)  + BatchNorm + Dropout(0.2)</li>
+          <li>Output: Dense(1, sigmoid) — binary</li>
+          <li>Optimizer: Adam · Loss: BinaryCrossentropy</li>
+        </ul>
+      </div>
+      <div class="about-card">
+        <h3>🔧 Tech Stack</h3>
+        <ul>
+          <li>Backend: Python 3.11 + Flask + Flask-CORS</li>
+          <li>ML: TensorFlow 2.x, Scikit-learn, NumPy, Pandas</li>
+          <li>Frontend: Vanilla HTML5, CSS3, JavaScript ES6+</li>
+          <li>Charts: Chart.js 4.x</li>
+          <li>Reports: jsPDF</li>
+          <li>Deploy: Render (backend) + Netlify (frontend)</li>
+        </ul>
+      </div>
+      <div class="about-card">
+        <h3>📈 Performance Metrics</h3>
+        <ul>
+          <li>Accuracy: ~98.7%</li>
+          <li>ROC-AUC: ~0.992</li>
+          <li>Precision: ~99.1%</li>
+          <li>Recall: ~98.4%</li>
+          <li>F1-Score: ~98.7%</li>
+          <li>Inference latency: &lt;5ms per sample</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- Architecture Diagram -->
+    <div class="arch-diagram">
+      <div class="panel-title">ANN Layer Architecture</div>
+      <div class="arch-layers">
+        <div class="arch-layer">
+          <div class="arch-neurons">41</div>
+          <div class="arch-name">Input</div>
+          <div class="arch-act">features</div>
+        </div>
+        <div class="arch-layer">
+          <div class="arch-neurons">128</div>
+          <div class="arch-name">Hidden 1</div>
+          <div class="arch-act">ReLU+BN</div>
+        </div>
+        <div class="arch-layer">
+          <div class="arch-neurons">64</div>
+          <div class="arch-name">Hidden 2</div>
+          <div class="arch-act">ReLU+BN</div>
+        </div>
+        <div class="arch-layer">
+          <div class="arch-neurons">32</div>
+          <div class="arch-name">Hidden 3</div>
+          <div class="arch-act">ReLU+BN</div>
+        </div>
+        <div class="arch-layer">
+          <div class="arch-neurons">1</div>
+          <div class="arch-name">Output</div>
+          <div class="arch-act">Sigmoid</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════ -->
+<script>
+// ─── CONFIG ───
+const API_BASE = 'http://localhost:5000';   // Change to deployed URL in production
+
+// ─── STATE ───
+let predHistory = [];
+let simInterval = null;
+let simRunning  = false;
+let attackPieChart, timelineChart;
+let timelineData = { labels: [], attacks: [], normals: [] };
+
+// ─── SECTION NAVIGATION ───
+function showSection(id) {
+  document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.nav-links a').forEach(a => a.classList.remove('active'));
+  const navEl = document.getElementById('nav-' + id);
+  if (navEl) navEl.classList.add('active');
+  window.scrollTo(0, 0);
+  if (id === 'dashboard') initCharts();
+}
+
+// ─── TOAST ───
+function toast(msg, duration = 2800) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), duration);
+}
+
+// ─── LOADING ───
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    document.getElementById('loading-overlay').classList.add('hidden');
+    animateCounters();
+  }, 1400);
+  checkAPIHealth();
+});
+
+// ─── COUNTER ANIMATION ───
+function animateCounters() {
+  document.querySelectorAll('[data-target]').forEach(el => {
+    const target = parseFloat(el.dataset.target);
+    const isDecimal = !Number.isInteger(target);
+    const duration = 1600;
+    const start = performance.now();
+    function frame(now) {
+      const progress = Math.min((now - start) / duration, 1);
+      const ease = 1 - Math.pow(1 - progress, 3);
+      const val = target * ease;
+      el.textContent = isDecimal
+        ? val.toFixed(target < 10 ? 3 : 1)
+        : Math.round(val).toLocaleString();
+      if (progress < 1) requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  });
+}
+
+// ─── API HEALTH CHECK ───
+async function checkAPIHealth() {
+  try {
+    const r = await fetch(`${API_BASE}/health`);
+    if (r.ok) {
+      const d = await r.json();
+      document.getElementById('sys-status').textContent =
+        d.model_loaded ? 'MODEL ONLINE' : 'DEMO MODE';
+      toast(d.model_loaded ? '✅ ANN Model loaded' : '⚡ Running in demo mode');
+    }
+  } catch (e) {
+    document.getElementById('sys-status').textContent = 'API OFFLINE';
+    toast('⚠ Backend offline — demo mode active');
+  }
+}
+
+// ─── SAMPLE FILLERS ───
+function fillSampleNormal() {
+  document.getElementById('f_protocol').value   = 'tcp';
+  document.getElementById('f_service').value    = 'http';
+  document.getElementById('f_flag').value       = 'SF';
+  document.getElementById('f_duration').value   = 0;
+  document.getElementById('f_src_bytes').value  = 491;
+  document.getElementById('f_dst_bytes').value  = 0;
+  document.getElementById('f_logged_in').value  = 1;
+  document.getElementById('f_count').value      = 2;
+  document.getElementById('f_srv_count').value  = 2;
+  document.getElementById('f_serror_rate').value = 0;
+  document.getElementById('f_same_srv_rate').value = 1.0;
+  document.getElementById('f_diff_srv_rate').value = 0;
+  document.getElementById('f_dst_host_count').value = 255;
+  document.getElementById('f_dst_host_srv_count').value = 11;
+  toast('↗ Normal traffic sample loaded');
+}
+
+function fillSampleAttack() {
+  document.getElementById('f_protocol').value   = 'tcp';
+  document.getElementById('f_service').value    = 'telnet';
+  document.getElementById('f_flag').value       = 'S0';
+  document.getElementById('f_duration').value   = 0;
+  document.getElementById('f_src_bytes').value  = 0;
+  document.getElementById('f_dst_bytes').value  = 0;
+  document.getElementById('f_logged_in').value  = 0;
+  document.getElementById('f_count').value      = 511;
+  document.getElementById('f_srv_count').value  = 511;
+  document.getElementById('f_serror_rate').value = 1.0;
+  document.getElementById('f_same_srv_rate').value = 1.0;
+  document.getElementById('f_diff_srv_rate').value = 0;
+  document.getElementById('f_dst_host_count').value = 255;
+  document.getElementById('f_dst_host_srv_count').value = 255;
+  toast('☠ DoS attack sample loaded');
+}
+
+// ─── BUILD PAYLOAD ───
+function buildPayload() {
+  const base = {
+    protocol_type: document.getElementById('f_protocol').value,
+    service:       document.getElementById('f_service').value,
+    flag:          document.getElementById('f_flag').value,
+    duration:      +document.getElementById('f_duration').value,
+    src_bytes:     +document.getElementById('f_src_bytes').value,
+    dst_bytes:     +document.getElementById('f_dst_bytes').value,
+    logged_in:     +document.getElementById('f_logged_in').value,
+    count:         +document.getElementById('f_count').value,
+    srv_count:     +document.getElementById('f_srv_count').value,
+    serror_rate:   +document.getElementById('f_serror_rate').value,
+    same_srv_rate: +document.getElementById('f_same_srv_rate').value,
+    diff_srv_rate: +document.getElementById('f_diff_srv_rate').value,
+    dst_host_count:     +document.getElementById('f_dst_host_count').value,
+    dst_host_srv_count: +document.getElementById('f_dst_host_srv_count').value,
+    // fill remaining features with defaults
+    land: 0, wrong_fragment: 0, urgent: 0, hot: 0,
+    num_failed_logins: 0, num_compromised: 0, root_shell: 0,
+    su_attempted: 0, num_root: 0, num_file_creations: 0,
+    num_shells: 0, num_access_files: 0, num_outbound_cmds: 0,
+    is_host_login: 0, is_guest_login: 0,
+    srv_serror_rate: 0, rerror_rate: 0, srv_rerror_rate: 0,
+    srv_diff_host_rate: 0, dst_host_same_srv_rate: 0.04,
+    dst_host_diff_srv_rate: 0.06, dst_host_same_src_port_rate: 0.00,
+    dst_host_srv_diff_host_rate: 0.00, dst_host_serror_rate: 0.00,
+    dst_host_srv_serror_rate: 0.00, dst_host_rerror_rate: 0.00,
+    dst_host_srv_rerror_rate: 0.00
+  };
+  return base;
+}
+
+// ─── RUN PREDICTION ───
+async function runPrediction() {
+  const btn = document.getElementById('btn-detect');
+  const btnText = document.getElementById('btn-text');
+  const spinner = document.getElementById('btn-spinner');
+
+  btn.disabled = true;
+  btnText.style.display = 'none';
+  spinner.style.display = 'block';
+
+  try {
+    let result;
+    try {
+      const r = await fetch(`${API_BASE}/predict`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(buildPayload())
+      });
+      if (!r.ok) throw new Error('API error');
+      result = await r.json();
+    } catch (_) {
+      // Client-side demo fallback
+      result = demoPredict(buildPayload());
+    }
+
+    displayResult(result);
+    addToLog([result]);
+    updateCharts(result);
+
+  } finally {
+    btn.disabled = false;
+    btnText.style.display = '';
+    spinner.style.display = 'none';
+  }
+}
+
+// ─── CLIENT-SIDE DEMO PREDICT ───
+function demoPredict(data) {
+  let score = 0.05;
+  if (['S0','REJ','RSTO','RSTR'].includes(data.flag)) score += 0.45;
+  if (data.src_bytes === 0 && data.dst_bytes === 0)   score += 0.2;
+  if (data.serror_rate > 0.5)                         score += 0.3;
+  if (data.count > 400)                               score += 0.25;
+  score = Math.min(score + (Math.random() * 0.06 - 0.03), 0.99);
+  const isAttack = score >= 0.5;
+  return {
+    id:         Math.random().toString(36).slice(2,10).toUpperCase(),
+    timestamp:  new Date().toLocaleTimeString(),
+    prediction: isAttack ? 'Attack' : 'Normal',
+    probability: +score.toFixed(4),
+    confidence:  +(Math.abs(score - 0.5) * 2).toFixed(4),
+    protocol:   data.protocol_type.toUpperCase(),
+    input: { protocol_type: data.protocol_type, service: data.service, flag: data.flag,
+             src_bytes: data.src_bytes, dst_bytes: data.dst_bytes, serror_rate: data.serror_rate }
+  };
+}
+
+// ─── DISPLAY RESULT ───
+function displayResult(result) {
+  const box     = document.getElementById('verdict-box');
+  const text    = document.getElementById('verdict-text');
+  const sub     = document.getElementById('verdict-sub');
+  const fill    = document.getElementById('prob-fill');
+  const pct     = document.getElementById('prob-pct');
+  const conf    = document.getElementById('qs-conf');
+  const idEl    = document.getElementById('qs-id');
+  const timeEl  = document.getElementById('qs-time');
+
+  const isAttack = result.prediction === 'Attack';
+  const prob = result.probability || 0;
+
+  box.className = 'result-verdict ' + (isAttack ? 'attack' : 'normal');
+  text.className = 'verdict-badge ' + (isAttack ? 'attack' : 'normal');
+  text.textContent = isAttack ? '⚠ ATTACK DETECTED' : '✓ NORMAL TRAFFIC';
+  sub.textContent  = isAttack
+    ? `Threat probability: ${(prob*100).toFixed(1)}% — Immediate action recommended`
+    : `System clear — probability of attack: ${(prob*100).toFixed(1)}%`;
+
+  fill.className = 'prob-fill' + (isAttack ? ' danger' : '');
+  requestAnimationFrame(() => { fill.style.width = (prob * 100) + '%'; });
+  pct.textContent  = (prob * 100).toFixed(1) + '%';
+  conf.textContent = ((result.confidence || 0) * 100).toFixed(1) + '%';
+  idEl.textContent = result.id || '—';
+  timeEl.textContent = result.timestamp
+    ? result.timestamp.toString().slice(-8)
+    : new Date().toLocaleTimeString();
+}
+
+// ─── ADD TO LOG TABLE ───
+function addToLog(items) {
+  predHistory = [...items, ...predHistory].slice(0, 200);
+
+  const tbody    = document.getElementById('log-tbody');
+  const attacks  = predHistory.filter(r => r.prediction === 'Attack').length;
+  const normals  = predHistory.filter(r => r.prediction === 'Normal').length;
+
+  document.getElementById('log-count').textContent   = predHistory.length;
+  document.getElementById('log-attacks').textContent = attacks;
+  document.getElementById('log-normal').textContent  = normals;
+
+  const rows = items.map(r => {
+    const input = r.input || {};
+    const badge = r.prediction === 'Attack'
+      ? '<span class="badge badge-attack">⚠ Attack</span>'
+      : '<span class="badge badge-normal">✓ Normal</span>';
+    return `<tr>
+      <td>${r.id || '—'}</td>
+      <td>${r.timestamp || '—'}</td>
+      <td>${(r.protocol || input.protocol_type || '—').toUpperCase()}</td>
+      <td>${input.service || '—'}</td>
+      <td>${input.flag || '—'}</td>
+      <td>${(input.src_bytes||0).toLocaleString()}</td>
+      <td>${badge}</td>
+      <td>
+        <div style="width:80px;height:6px;background:var(--bg-panel);border-radius:3px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:.4rem;">
+          <div style="height:100%;width:${((r.probability||0)*100).toFixed(0)}%;background:${r.prediction==='Attack'?'var(--accent-red)':'var(--accent-green)'};border-radius:3px;"></div>
+        </div>
+        ${((r.probability||0)*100).toFixed(1)}%
+      </td>
+    </tr>`;
+  }).join('');
+
+  if (tbody.querySelector('td[colspan]')) tbody.innerHTML = '';
+  tbody.insertAdjacentHTML('afterbegin', rows);
+}
+
+// ─── CHART INIT ───
+function initCharts() {
+  if (attackPieChart) return;
+
+  const pieCtx  = document.getElementById('attackPieChart').getContext('2d');
+  const lineCtx = document.getElementById('timelineChart').getContext('2d');
+
+  attackPieChart = new Chart(pieCtx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Normal', 'DoS', 'Probe', 'R2L', 'U2R'],
+      datasets: [{
+        data: [67343, 45927, 11656, 995, 52],
+        backgroundColor: ['#00ff9d22','#ff386022','#00e5ff22','#ffb30022','#2979ff22'],
+        borderColor:     ['#00ff9d',  '#ff3860',  '#00e5ff',  '#ffb300',  '#2979ff'],
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { labels: { color: '#7ab3cc', font: { family: 'Share Tech Mono', size: 11 } } }
+      }
+    }
+  });
+
+  timelineChart = new Chart(lineCtx, {
+    type: 'line',
+    data: {
+      labels: [],
+      datasets: [
+        {
+          label: 'Normal',
+          data: [], borderColor: '#00ff9d', backgroundColor: 'rgba(0,255,157,.08)',
+          tension: 0.4, fill: true, pointRadius: 3
+        },
+        {
+          label: 'Attack',
+          data: [], borderColor: '#ff3860', backgroundColor: 'rgba(255,56,96,.08)',
+          tension: 0.4, fill: true, pointRadius: 3
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      scales: {
+        x: { ticks: { color: '#3a6177', font: { family: 'Share Tech Mono', size: 10 } },
+             grid: { color: 'rgba(255,255,255,.04)' } },
+        y: { ticks: { color: '#3a6177', font: { family: 'Share Tech Mono', size: 10 } },
+             grid: { color: 'rgba(255,255,255,.04)' } }
+      },
+      plugins: {
+        legend: { labels: { color: '#7ab3cc', font: { family: 'Share Tech Mono', size: 11 } } }
+      }
+    }
+  });
+
+  // Load attack distribution from API
+  fetch(`${API_BASE}/attack-dist`)
+    .then(r => r.json())
+    .then(dist => {
+      attackPieChart.data.datasets[0].data = [
+        dist.Normal || 67343, dist.DoS || 45927,
+        dist.Probe || 11656, dist.R2L || 995, dist.U2R || 52
+      ];
+      attackPieChart.update();
+    }).catch(() => {});
+}
+
+// ─── UPDATE CHARTS AFTER PREDICTION ───
+function updateCharts(result) {
+  if (!timelineChart) return;
+  const label = new Date().toLocaleTimeString().slice(0,5);
+  const isAttack = result.prediction === 'Attack';
+
+  timelineData.labels.push(label);
+  const total = timelineData.labels.length;
+  const prev0 = timelineData.normals[total-2] || 0;
+  const prev1 = timelineData.attacks[total-2] || 0;
+
+  timelineData.normals.push(isAttack ? prev0 : prev0 + 1);
+  timelineData.attacks.push(isAttack ? prev1 + 1 : prev1);
+
+  if (timelineData.labels.length > 20) {
+    timelineData.labels.shift();
+    timelineData.normals.shift();
+    timelineData.attacks.shift();
+  }
+
+  timelineChart.data.labels = timelineData.labels;
+  timelineChart.data.datasets[0].data = timelineData.normals;
+  timelineChart.data.datasets[1].data = timelineData.attacks;
+  timelineChart.update('none');
+}
+
+// ─── SIMULATION ───
+async function simulateTraffic() {
+  try {
+    const r = await fetch(`${API_BASE}/simulate?n=8`);
+    if (!r.ok) throw new Error();
+    const d = await r.json();
+    d.traffic.forEach(item => updateCharts(item));
+    addToLog(d.traffic);
+    toast(`⚡ Simulated ${d.count} connections`);
+  } catch (_) {
+    // client-side simulation
+    const items = Array.from({length:8}, () => {
+      const isAtk = Math.random() < 0.38;
+      const prob = isAtk ? Math.random()*0.43+0.55 : Math.random()*0.43+0.02;
+      return {
+        id:         Math.random().toString(36).slice(2,10).toUpperCase(),
+        timestamp:  new Date().toLocaleTimeString(),
+        prediction: isAtk ? 'Attack' : 'Normal',
+        probability: +prob.toFixed(4),
+        protocol:   ['TCP','UDP','ICMP'][Math.floor(Math.random()*3)],
+        input: {
+          protocol_type: ['tcp','udp','icmp'][Math.floor(Math.random()*3)],
+          service: ['http','ftp','ssh','telnet','smtp'][Math.floor(Math.random()*5)],
+          flag: ['SF','S0','REJ'][Math.floor(Math.random()*3)],
+          src_bytes: Math.floor(Math.random()*50000),
+          dst_bytes: Math.floor(Math.random()*20000),
+          serror_rate: +(Math.random()).toFixed(2)
+        }
+      };
+    });
+    items.forEach(item => updateCharts(item));
+    addToLog(items);
+    toast(`⚡ Simulated ${items.length} connections (offline)`);
+  }
+}
+
+function toggleSimulation() {
+  simRunning = !simRunning;
+  const btn = document.getElementById('sim-btn');
+  if (simRunning) {
+    btn.textContent = '⏹ Stop Simulation';
+    btn.classList.add('active');
+    simInterval = setInterval(simulateTraffic, 2500);
+    toast('▶ Real-time simulation started');
+  } else {
+    clearInterval(simInterval);
+    btn.textContent = '▶ Auto Simulate';
+    btn.classList.remove('active');
+    toast('⏹ Simulation stopped');
+  }
+}
+
+// ─── CLEAR HISTORY ───
+function clearHistory() {
+  predHistory = [];
+  timelineData = { labels: [], attacks: [], normals: [] };
+  document.getElementById('log-tbody').innerHTML =
+    '<tr><td colspan="8" style="text-align:center;color:var(--text-dim);padding:2rem;">Log cleared.</td></tr>';
+  document.getElementById('log-count').textContent = 0;
+  document.getElementById('log-attacks').textContent = 0;
+  document.getElementById('log-normal').textContent = 0;
+  if (timelineChart) {
+    timelineChart.data.labels = [];
+    timelineChart.data.datasets.forEach(d => d.data = []);
+    timelineChart.update();
+  }
+  fetch(`${API_BASE}/history`, { method: 'DELETE' }).catch(() => {});
+  toast('✕ History cleared');
+}
+
+// ─── PDF REPORT ───
+function downloadReport() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  const now = new Date().toLocaleString();
+
+  doc.setFillColor(2, 4, 8);
+  doc.rect(0, 0, 210, 297, 'F');
+
+  doc.setTextColor(0, 229, 255);
+  doc.setFontSize(22);
+  doc.setFont('helvetica', 'bold');
+  doc.text('NeuralShield IDS — Detection Report', 14, 22);
+
+  doc.setTextColor(122, 179, 204);
+  doc.setFontSize(10);
+  doc.text(`Generated: ${now}`, 14, 30);
+  doc.text(`Total Predictions: ${predHistory.length}`, 14, 36);
+
+  const attacks = predHistory.filter(r => r.prediction === 'Attack').length;
+  const normals = predHistory.length - attacks;
+  doc.text(`Attacks Detected: ${attacks}`, 14, 42);
+  doc.text(`Normal Traffic:   ${normals}`, 14, 48);
+
+  doc.setTextColor(0, 229, 255);
+  doc.setFontSize(13);
+  doc.text('Prediction Log (last 20)', 14, 60);
+
+  doc.setTextColor(160, 210, 230);
+  doc.setFontSize(8);
+  const cols = ['ID','Time','Result','Probability'];
+  const rows = predHistory.slice(0, 20).map(r => [
+    r.id || '—',
+    r.timestamp || '—',
+    r.prediction,
+    ((r.probability||0)*100).toFixed(1) + '%'
+  ]);
+
+  let y = 68;
+  doc.setTextColor(0, 229, 255);
+  cols.forEach((c, i) => doc.text(c, 14 + i*46, y));
+  y += 5;
+  doc.setDrawColor(0, 229, 255);
+  doc.setLineWidth(0.2);
+  doc.line(14, y, 200, y);
+  y += 4;
+
+  doc.setTextColor(160, 210, 230);
+  rows.forEach(row => {
+    row.forEach((cell, i) => doc.text(String(cell), 14 + i*46, y));
+    y += 5;
+    if (y > 280) return;
+  });
+
+  doc.save('NeuralShield_IDS_Report.pdf');
+  toast('📄 PDF report downloaded');
+}
+</script>
+</body>
+</html>

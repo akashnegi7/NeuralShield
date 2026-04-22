@@ -1,0 +1,20 @@
+2026-04-22 21:51:39,585 [INFO] [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://192.168.1.36:5000
+2026-04-22 21:51:39,586 [INFO] [33mPress CTRL+C to quit[0m
+2026-04-22 21:52:09,421 [INFO] 127.0.0.1 - - [22/Apr/2026 21:52:09] "[33mGET / HTTP/1.1[0m" 404 -
+2026-04-22 21:52:09,488 [INFO] 127.0.0.1 - - [22/Apr/2026 21:52:09] "[33mGET /favicon.ico HTTP/1.1[0m" 404 -
+2026-04-22 21:52:36,217 [INFO] 127.0.0.1 - - [22/Apr/2026 21:52:36] "[33mGET / HTTP/1.1[0m" 404 -
+2026-04-22 21:52:51,670 [INFO] 127.0.0.1 - - [22/Apr/2026 21:52:51] "GET /attack-dist HTTP/1.1" 200 -
+2026-04-22 21:52:56,725 [INFO] 127.0.0.1 - - [22/Apr/2026 21:52:56] "OPTIONS /predict HTTP/1.1" 200 -
+2026-04-22 21:53:04,482 [ERROR] Model load error: Error when deserializing class 'BatchNormalization' using config={'name': 'batch_normalization', 'trainable': True, 'dtype': 'float32', 'momentum': 0.99, 'epsilon': 0.001, 'center': True, 'scale': True, 'beta_initializer': {'module': 'keras.initializers', 'class_name': 'Zeros', 'config': {}, 'registered_name': None}, 'gamma_initializer': {'module': 'keras.initializers', 'class_name': 'Ones', 'config': {}, 'registered_name': None}, 'moving_mean_initializer': {'module': 'keras.initializers', 'class_name': 'Zeros', 'config': {}, 'registered_name': None}, 'moving_variance_initializer': {'module': 'keras.initializers', 'class_name': 'Ones', 'config': {}, 'registered_name': None}, 'beta_regularizer': None, 'gamma_regularizer': None, 'beta_constraint': None, 'gamma_constraint': None, 'synchronized': False, 'renorm': False, 'renorm_clipping': None, 'renorm_momentum': 0.99, 'axis': -1}.
+
+Exception encountered: Unrecognized keyword arguments passed to BatchNormalization: {'renorm': False, 'renorm_clipping': None, 'renorm_momentum': 0.99}
+2026-04-22 21:53:04,486 [ERROR] Model load error: Error when deserializing class 'BatchNormalization' using config={'name': 'batch_normalization', 'trainable': True, 'dtype': 'float32', 'momentum': 0.99, 'epsilon': 0.001, 'center': True, 'scale': True, 'beta_initializer': {'module': 'keras.initializers', 'class_name': 'Zeros', 'config': {}, 'registered_name': None}, 'gamma_initializer': {'module': 'keras.initializers', 'class_name': 'Ones', 'config': {}, 'registered_name': None}, 'moving_mean_initializer': {'module': 'keras.initializers', 'class_name': 'Zeros', 'config': {}, 'registered_name': None}, 'moving_variance_initializer': {'module': 'keras.initializers', 'class_name': 'Ones', 'config': {}, 'registered_name': None}, 'beta_regularizer': None, 'gamma_regularizer': None, 'beta_constraint': None, 'gamma_constraint': None, 'synchronized': False, 'renorm': False, 'renorm_clipping': None, 'renorm_momentum': 0.99, 'axis': -1}.
+
+Exception encountered: Unrecognized keyword arguments passed to BatchNormalization: {'renorm': False, 'renorm_clipping': None, 'renorm_momentum': 0.99}
+2026-04-22 21:53:04,488 [INFO] 127.0.0.1 - - [22/Apr/2026 21:53:04] "GET /health HTTP/1.1" 200 -
+2026-04-22 21:53:04,492 [INFO] [PREDICT] Normal | prob=0.0708 | id=0dd17694
+2026-04-22 21:53:04,495 [INFO] 127.0.0.1 - - [22/Apr/2026 21:53:04] "POST /predict HTTP/1.1" 200 -
+2026-04-22 21:53:11,660 [INFO] 127.0.0.1 - - [22/Apr/2026 21:53:11] "GET /simulate?n=8 HTTP/1.1" 200 -
